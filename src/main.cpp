@@ -10,6 +10,9 @@
 
 // Config
 #define ONE_WIRE_BUS 4
+#define LED_RED 16
+#define LED_GREEN 17
+#define LED_BLUE 18
 
 #ifndef SECRETS_H
 // WIFI access
@@ -29,9 +32,7 @@ const char* kMqttTopic = "<topic/subtopic>";
 // Energy saving
 const boolean kDevelopmentMode = false;
 const int kSleepTimeSeconds = (kDevelopmentMode) ? 10 : 10 * 60;
-const int kMaxTimeWithoutTransmissionSeconds =
-    (kDevelopmentMode) ? 30 : 60 * 60;
-const float kMinTemperatureDifference = 0.1;
+const int kRetrySleepTimeSeconds = 3;
 
 // Sensor Byte-Adresses
 const int kNumberOfSensors = 2;
@@ -40,8 +41,6 @@ const DeviceAddress kSensorAdresses[] = {
     {0x28, 0xBF, 0xE0, 0xCD, 0x17, 0x20, 0x6, 0x6F}};
 
 RTC_DATA_ATTR int bootCount = 0;
-RTC_DATA_ATTR int transmissionsSkippedCount = 0;
-RTC_DATA_ATTR float previousTransmittedTemperatures[kNumberOfSensors];
 
 // globals
 OneWire oneWire(ONE_WIRE_BUS);
@@ -58,10 +57,6 @@ void read_sensor_data(float* temperatures) {
     }
 }
 
-bool is_relevant_change(float temperature_1, float temperature_2) {
-    return abs(temperature_1 - temperature_2) > kMinTemperatureDifference;
-}
-
 double round2(double value) { return (int)(value * 100 + 0.5) / 100.0; }
 
 void setup_serial_and_log() {
@@ -71,27 +66,39 @@ void setup_serial_and_log() {
     Log.begin(LOG_LEVEL_VERBOSE, &Serial);
 }
 
-void setup_wifi() {
+boolean setup_wifi() {
+    int waitTimeIncrementMillis = 500;
+    int waitTimeSumMillis = 0;
+    int waitTimeMaxMillis = 30 * 1000;
+
     Log.noticeln("WiFi: connecting to %s ...", kWifiSsid);
     WiFi.disconnect();
     WiFi.setHostname(kHostname);
     WiFi.begin(kWifiSsid, kWifiPassword);
     while (WiFi.status() != WL_CONNECTED) {
-        delay(250);
+        if (waitTimeSumMillis > waitTimeMaxMillis) {
+            Log.errorln("... ERROR - no WiFi connection");
+            return false;
+        }
+        delay(waitTimeIncrementMillis);
+        waitTimeSumMillis += waitTimeIncrementMillis;
     }
     Log.noticeln("... SUCCESS");
+    return true;
 }
 
-void setup_mqtt() {
+boolean setup_mqtt() {
     Log.noticeln("MQTT: connecting to %s as user %s with id %s ...",
                  kMqttServer, kMqttUser, kMqttClientId);
     mqttClient.setServer(kMqttServer, kMqttPort);
     mqttClient.connect(kMqttClientId, kMqttUser, kMqttPassword);
     if (mqttClient.connected()) {
         Log.noticeln("... SUCCESS");
+        return true;
     } else {
-        Log.errorln("MQTT Connection failed");
         Log.errorln("MQTT client state: %d", mqttClient.state());
+        Log.errorln("MQTT Connection failed");
+        return false;
     }
 }
 
@@ -104,66 +111,77 @@ void deep_sleep(int sleepTimeSeconds) {
     esp_deep_sleep_start();
 }
 
+void setup_led() {
+    ledcAttachPin(LED_RED, 1);  // assign RGB led pins to channels
+    ledcAttachPin(LED_GREEN, 2);
+    ledcAttachPin(LED_BLUE, 3);
+
+    ledcSetup(1, 12000, 8);  // 12 kHz PWM, 8-bit resolution
+    ledcSetup(2, 12000, 8);
+    ledcSetup(3, 12000, 8);
+}
+
+void led_off() {
+    ledcWrite(1, 255);
+    ledcWrite(2, 255);
+    ledcWrite(3, 255);
+}
+
+void led_on(uint32_t red, uint32_t green, uint32_t blue) {
+    ledcWrite(1, 255 - red);
+    ledcWrite(2, 255 - green);
+    ledcWrite(3, 255 - blue);
+}
+
+void blink_led(int times, uint32_t red, uint32_t green, uint32_t blue) {
+    for (int i = 0; i < times; i++) {
+        led_on(red, green, blue);
+        delay(150);
+        led_off();
+        delay(100);
+    }
+}
+
 void setup() {
+    setup_led();
+    blink_led(1, 0, 255, 0);
+
     ++bootCount;
-    boolean transmissionNeeded = false;
     char mqttMessage[256];
 
     setup_serial_and_log();
 
     Log.noticeln("### Starting");
-    Log.noticeln("Boot count: %d, Transmissions skipped count: %d", bootCount,
-                 transmissionsSkippedCount);
+    Log.noticeln("Boot count: %d", bootCount);
 
     // Read sensors
     float temperatures[kNumberOfSensors];
     String changeType;
     read_sensor_data(&temperatures[0]);
+
+    if (!setup_wifi()) {
+        blink_led(2, 255, 0, 0);
+        deep_sleep(kRetrySleepTimeSeconds);
+    }
+    blink_led(2, 0, 255, 0);
+    delay(1000);
+
+    if (!setup_mqtt()) {
+        blink_led(3, 255, 0, 0);
+        deep_sleep(kRetrySleepTimeSeconds);
+    }
+    blink_led(3, 0, 255, 0);
+
+    jsonOut["RSSI"] = WiFi.RSSI();
     for (int i = 0; i < kNumberOfSensors; i++) {
-        if (is_relevant_change(temperatures[i],
-                               previousTransmittedTemperatures[i])) {
-            transmissionNeeded = true;
-            changeType = "relevant";
-        } else {
-            changeType = "insignificant";
-        }
-        Log.noticeln("Sensor %d: %F (previously transmitted: %F): %s change", i,
-                     temperatures[i], previousTransmittedTemperatures[i],
-                     changeType);
+        jsonOut["Temp_" + String(i)] = round2(temperatures[i]);
     }
 
-    // Check time without transmissions
-    int timeWithoutTransmissionSeconds =
-        (transmissionsSkippedCount * kSleepTimeSeconds) + kSleepTimeSeconds;
-    Log.noticeln("Time without transmission: %ds",
-                 timeWithoutTransmissionSeconds);
-    if (timeWithoutTransmissionSeconds >= kMaxTimeWithoutTransmissionSeconds) {
-        Log.noticeln("Last transmission too long ago.");
-        transmissionNeeded = true;
-    }
+    size_t n = serializeJson(jsonOut, mqttMessage);
+    mqttClient.publish(kMqttTopic, mqttMessage, n);
+    Log.noticeln("Sent MQTT Message: %s", mqttMessage);
 
-    if (transmissionNeeded) {
-        setup_wifi();
-        setup_mqtt();
-
-        jsonOut["RSSI"] = WiFi.RSSI();
-        if (transmissionsSkippedCount > 0) {
-            jsonOut["Skipped"] = transmissionsSkippedCount;
-        }
-
-        for (int i = 0; i < kNumberOfSensors; i++) {
-            jsonOut["Temp_" + String(i)] = round2(temperatures[i]);
-            previousTransmittedTemperatures[i] = temperatures[i];
-        }
-
-        size_t n = serializeJson(jsonOut, mqttMessage);
-        mqttClient.publish(kMqttTopic, mqttMessage, n);
-        Log.noticeln("Sent MQTT Message: %s", mqttMessage);
-        transmissionsSkippedCount = 0;
-    } else {
-        Log.noticeln("No transmission needed");
-        ++transmissionsSkippedCount;
-    }
+    blink_led(4, 0, 255, 0);
 
     deep_sleep(kSleepTimeSeconds);
 }
