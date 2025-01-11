@@ -121,6 +121,9 @@ void deep_sleep(int sleepTimeSeconds) {
     Log.noticeln("Setting timer to %ds", sleepTimeSeconds);
     esp_sleep_enable_timer_wakeup(sleepTimeSeconds * 1000000);
 
+    Log.noticeln("Deactivating watchdog timer");
+    esp_task_wdt_delete(NULL);  // Watchdog deaktivieren vor dem Schlafengehen
+
     Log.noticeln("Starting deep sleep - Byebye ###");
     Serial.flush();
     esp_deep_sleep_start();
@@ -183,7 +186,6 @@ void setup() {
 
     if (!setup_wifi()) {
         blink_led(2, 255, 0, 0);
-        esp_task_wdt_delete(NULL);  // Watchdog deaktivieren vor dem Schlafengehen
         deep_sleep(kRetrySleepTimeSeconds);
     }
     blink_led(2, 0, 255, 0);
@@ -192,7 +194,6 @@ void setup() {
 
     if (!setup_mqtt()) {
         blink_led(3, 255, 0, 0);
-        esp_task_wdt_delete(NULL);  // Watchdog deaktivieren vor dem Schlafengehen
         deep_sleep(kRetrySleepTimeSeconds);
     }
     blink_led(3, 0, 255, 0);
@@ -209,7 +210,6 @@ void setup() {
 
     blink_led(4, 0, 255, 0);
 
-    esp_task_wdt_delete(NULL);  // Watchdog deaktivieren vor dem Schlafengehen
     deep_sleep(kSleepTimeSeconds);
 }
 
