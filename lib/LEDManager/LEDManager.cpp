@@ -36,4 +36,4 @@ void LEDManager::blink(int times, uint32_t red, uint32_t green, uint32_t blue) {
 
 void LEDManager::blinkGreen(int times) { blink(times, 0, 255, 0); }
 
-void LEDManager::blinkRed(int times) { blink(times, 0, 255, 0); }
+void LEDManager::blinkRed(int times) { blink(times, 255, 0, 0); }
