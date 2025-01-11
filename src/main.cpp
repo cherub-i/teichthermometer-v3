@@ -8,6 +8,7 @@
 #include <esp_task_wdt.h>
 
 #include "secrets.h"
+#include "LEDManager.h"
 
 // Config
 #define ONE_WIRE_BUS 4
@@ -16,6 +17,9 @@
 #define LED_BLUE 18
 
 #define WDT_TIMEOUT 60  // Watchdog-Timeout in Sekunden
+
+// Erstellen Sie eine globale Instanz des LEDManager
+LEDManager ledManager(LED_RED, LED_GREEN, LED_BLUE);
 
 #ifndef SECRETS_H
 // WIFI access
@@ -129,40 +133,10 @@ void deep_sleep(int sleepTimeSeconds) {
     esp_deep_sleep_start();
 }
 
-void setup_led() {
-    ledcAttachPin(LED_RED, 1);  // assign RGB led pins to channels
-    ledcAttachPin(LED_GREEN, 2);
-    ledcAttachPin(LED_BLUE, 3);
-
-    ledcSetup(1, 12000, 8);  // 12 kHz PWM, 8-bit resolution
-    ledcSetup(2, 12000, 8);
-    ledcSetup(3, 12000, 8);
-}
-
-void led_off() {
-    ledcWrite(1, 255);
-    ledcWrite(2, 255);
-    ledcWrite(3, 255);
-}
-
-void led_on(uint32_t red, uint32_t green, uint32_t blue) {
-    ledcWrite(1, 255 - red);
-    ledcWrite(2, 255 - green);
-    ledcWrite(3, 255 - blue);
-}
-
-void blink_led(int times, uint32_t red, uint32_t green, uint32_t blue) {
-    for (int i = 0; i < times; i++) {
-        led_on(red, green, blue);
-        delay(150);
-        led_off();
-        delay(100);
-    }
-}
 
 void setup() {
-    setup_led();
-    blink_led(1, 0, 255, 0);
+    ledManager.setup();
+    ledManager.blink(1, 0, 255, 0);
 
     ++bootCount;
     char mqttMessage[256];
@@ -186,19 +160,19 @@ void setup() {
     esp_task_wdt_reset();  // Watchdog "füttern"
 
     if (!setup_wifi()) {
-        blink_led(2, 255, 0, 0);
+        ledManager.blink(2, 255, 0, 0);
         deep_sleep(kRetrySleepTimeSeconds);
     }
-    blink_led(2, 0, 255, 0);
+    ledManager.blink(2, 0, 255, 0);
     delay(1000);
     esp_task_wdt_reset();  // Watchdog "füttern" nach erfolgreicher
                            // WiFi-Verbindung
 
     if (!setup_mqtt()) {
-        blink_led(3, 255, 0, 0);
+        ledManager.blink(3, 255, 0, 0);
         deep_sleep(kRetrySleepTimeSeconds);
     }
-    blink_led(3, 0, 255, 0);
+    ledManager.blink(3, 0, 255, 0);
     esp_task_wdt_reset();  // Watchdog "füttern" nach erfolgreicher
                            // MQTT-Verbindung
 
@@ -211,7 +185,7 @@ void setup() {
     mqttClient.publish(kMqttTopic, mqttMessage, n);
     Log.noticeln("Sent MQTT Message: %s", mqttMessage);
 
-    blink_led(4, 0, 255, 0);
+    ledManager.blink(4, 0, 255, 0);
 
     deep_sleep(kSleepTimeSeconds);
 }
