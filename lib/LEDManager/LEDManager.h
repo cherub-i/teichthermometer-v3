@@ -10,6 +10,8 @@ public:
     void off();
     void on(uint32_t red, uint32_t green, uint32_t blue);
     void blink(int times, uint32_t red, uint32_t green, uint32_t blue);
+    void blinkGreen(int times);
+    void blinkRed(int times);
 
 private:
     uint8_t _redPin;
