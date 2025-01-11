@@ -7,8 +7,8 @@
 #include <Wifi.h>
 #include <esp_task_wdt.h>
 
-#include "secrets.h"
 #include "LEDManager.h"
+#include "secrets.h"
 
 // Config
 #define ONE_WIRE_BUS 4
@@ -17,9 +17,6 @@
 #define LED_BLUE 18
 
 #define WDT_TIMEOUT 60  // Watchdog-Timeout in Sekunden
-
-// Erstellen Sie eine globale Instanz des LEDManager
-LEDManager ledManager(LED_RED, LED_GREEN, LED_BLUE);
 
 #ifndef SECRETS_H
 // WIFI access
@@ -51,6 +48,7 @@ RTC_DATA_ATTR int bootCount = 0;
 RTC_DATA_ATTR int lastResetReason = 0;
 
 // globals
+LEDManager ledManager(LED_RED, LED_GREEN, LED_BLUE);
 OneWire oneWire(ONE_WIRE_BUS);
 DallasTemperature sensors(&oneWire);
 StaticJsonDocument<96> jsonOut;
@@ -133,10 +131,9 @@ void deep_sleep(int sleepTimeSeconds) {
     esp_deep_sleep_start();
 }
 
-
 void setup() {
     ledManager.setup();
-    ledManager.blink(1, 0, 255, 0);
+    ledManager.blinkGreen(1);
 
     ++bootCount;
     char mqttMessage[256];
@@ -160,19 +157,19 @@ void setup() {
     esp_task_wdt_reset();  // Watchdog "füttern"
 
     if (!setup_wifi()) {
-        ledManager.blink(2, 255, 0, 0);
+        ledManager.blinkRed(2);
         deep_sleep(kRetrySleepTimeSeconds);
     }
-    ledManager.blink(2, 0, 255, 0);
+    ledManager.blinkGreen(2);
     delay(1000);
     esp_task_wdt_reset();  // Watchdog "füttern" nach erfolgreicher
                            // WiFi-Verbindung
 
     if (!setup_mqtt()) {
-        ledManager.blink(3, 255, 0, 0);
+        ledManager.blinkRed(3);
         deep_sleep(kRetrySleepTimeSeconds);
     }
-    ledManager.blink(3, 0, 255, 0);
+    ledManager.blinkGreen(3);
     esp_task_wdt_reset();  // Watchdog "füttern" nach erfolgreicher
                            // MQTT-Verbindung
 
@@ -185,7 +182,7 @@ void setup() {
     mqttClient.publish(kMqttTopic, mqttMessage, n);
     Log.noticeln("Sent MQTT Message: %s", mqttMessage);
 
-    ledManager.blink(4, 0, 255, 0);
+    ledManager.blinkGreen(4);
 
     deep_sleep(kSleepTimeSeconds);
 }
