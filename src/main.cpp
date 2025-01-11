@@ -9,13 +9,13 @@
 
 #include "secrets.h"
 
-#define WDT_TIMEOUT 60  // Watchdog-Timeout in Sekunden
-
 // Config
 #define ONE_WIRE_BUS 4
 #define LED_RED 16
 #define LED_GREEN 17
 #define LED_BLUE 18
+
+#define WDT_TIMEOUT 60  // Watchdog-Timeout in Sekunden
 
 #ifndef SECRETS_H
 // WIFI access
@@ -49,6 +49,9 @@ RTC_DATA_ATTR int lastResetReason = 0;
 // globals
 OneWire oneWire(ONE_WIRE_BUS);
 DallasTemperature sensors(&oneWire);
+StaticJsonDocument<96> jsonOut;
+WiFiClient espClient;
+PubSubClient mqttClient(espClient);
 
 void log_reset_reason() {
     esp_reset_reason_t reason = esp_reset_reason();
@@ -60,9 +63,6 @@ void log_reset_reason() {
     }
     Log.noticeln("Letzter Reset-Grund: %d", lastResetReason);
 }
-StaticJsonDocument<96> jsonOut;
-WiFiClient espClient;
-PubSubClient mqttClient(espClient);
 
 void read_sensor_data(float* temperatures) {
     sensors.begin();
@@ -174,8 +174,9 @@ void setup() {
     log_reset_reason();
 
     // Watchdog-Timer initialisieren
-    esp_task_wdt_init(WDT_TIMEOUT, true);  // true für Panic-Modus (Reset bei Timeout)
-    esp_task_wdt_add(NULL);  // Aktuellen Task (CPU 0) zum Watchdog hinzufügen
+    esp_task_wdt_init(WDT_TIMEOUT,
+                      true);  // true für Panic-Modus (Reset bei Timeout)
+    esp_task_wdt_add(NULL);   // Aktuellen Task (CPU 0) zum Watchdog hinzufügen
 
     // Read sensors
     float temperatures[kNumberOfSensors];
@@ -190,14 +191,16 @@ void setup() {
     }
     blink_led(2, 0, 255, 0);
     delay(1000);
-    esp_task_wdt_reset();  // Watchdog "füttern" nach erfolgreicher WiFi-Verbindung
+    esp_task_wdt_reset();  // Watchdog "füttern" nach erfolgreicher
+                           // WiFi-Verbindung
 
     if (!setup_mqtt()) {
         blink_led(3, 255, 0, 0);
         deep_sleep(kRetrySleepTimeSeconds);
     }
     blink_led(3, 0, 255, 0);
-    esp_task_wdt_reset();  // Watchdog "füttern" nach erfolgreicher MQTT-Verbindung
+    esp_task_wdt_reset();  // Watchdog "füttern" nach erfolgreicher
+                           // MQTT-Verbindung
 
     jsonOut["RSSI"] = WiFi.RSSI();
     for (int i = 0; i < kNumberOfSensors; i++) {
