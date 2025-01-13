@@ -7,6 +7,7 @@
 #include "MQTTManager.h"
 #include "WifiManager.h"
 #include "SensorManager.h"
+#include "DataManager.h"
 #include "secrets.h"
 
 // Config
@@ -50,7 +51,7 @@ RTC_DATA_ATTR int lastResetReason = 0;
 LEDManager ledManager(LED_RED, LED_GREEN, LED_BLUE);
 WifiManager wifiManager(kWifiSsid, kWifiPassword, kHostname);
 SensorManager sensorManager(ONE_WIRE_BUS, kSensorAdresses, kNumberOfSensors);
-StaticJsonDocument<96> jsonOut;
+DataManager dataManager(kNumberOfSensors);
 MQTTManager mqttManager(kMqttServer, kMqttPort, kMqttClientId, kMqttUser,
                         kMqttPassword);
 
@@ -128,14 +129,18 @@ void setup() {
     esp_task_wdt_reset();  // Watchdog "füttern" nach erfolgreicher
                            // MQTT-Verbindung
 
-    jsonOut["RSSI"] = wifiManager.getRSSI();
+    // Daten sammeln
+    dataManager.setRSSI(wifiManager.getRSSI());
     for (int i = 0; i < kNumberOfSensors; i++) {
-        jsonOut["Temp_" + String(i)] = SensorManager::round2(temperatures[i]);
+        dataManager.setTemperature(i, temperatures[i]);
     }
 
-    size_t n = serializeJson(jsonOut, mqttMessage);
-    if (mqttManager.publish(kMqttTopic, (const uint8_t*)mqttMessage, n)) {
-        Log.noticeln("Sent MQTT Message: %s", mqttMessage);
+    // JSON-String erstellen
+    String jsonString = dataManager.getJsonString();
+
+    // MQTT-Nachricht senden
+    if (mqttManager.publish(kMqttTopic, jsonString.c_str())) {
+        Log.noticeln("Sent MQTT Message: %s", jsonString.c_str());
     } else {
         Log.errorln("Failed to send MQTT message");
     }
