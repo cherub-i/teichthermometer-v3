@@ -4,10 +4,10 @@
 #include <DallasTemperature.h>
 #include <OneWire.h>
 #include <PubSubClient.h>
-#include <Wifi.h>
 #include <esp_task_wdt.h>
 
 #include "LEDManager.h"
+#include "WifiManager.h"
 #include "secrets.h"
 
 // Config
@@ -49,6 +49,7 @@ RTC_DATA_ATTR int lastResetReason = 0;
 
 // globals
 LEDManager ledManager(LED_RED, LED_GREEN, LED_BLUE);
+WifiManager wifiManager(kWifiSsid, kWifiPassword, kHostname);
 OneWire oneWire(ONE_WIRE_BUS);
 DallasTemperature sensors(&oneWire);
 StaticJsonDocument<96> jsonOut;
@@ -84,24 +85,7 @@ void setup_serial_and_log() {
 }
 
 boolean setup_wifi() {
-    int waitTimeIncrementMillis = 500;
-    int waitTimeSumMillis = 0;
-    int waitTimeMaxMillis = 30 * 1000;
-
-    Log.noticeln("WiFi: connecting to %s ...", kWifiSsid);
-    WiFi.disconnect();
-    WiFi.setHostname(kHostname);
-    WiFi.begin(kWifiSsid, kWifiPassword);
-    while (WiFi.status() != WL_CONNECTED) {
-        if (waitTimeSumMillis > waitTimeMaxMillis) {
-            Log.errorln("... ERROR - no WiFi connection");
-            return false;
-        }
-        delay(waitTimeIncrementMillis);
-        waitTimeSumMillis += waitTimeIncrementMillis;
-    }
-    Log.noticeln("... SUCCESS");
-    return true;
+    return wifiManager.connect();
 }
 
 boolean setup_mqtt() {
@@ -173,7 +157,7 @@ void setup() {
     esp_task_wdt_reset();  // Watchdog "füttern" nach erfolgreicher
                            // MQTT-Verbindung
 
-    jsonOut["RSSI"] = WiFi.RSSI();
+    jsonOut["RSSI"] = wifiManager.getRSSI();
     for (int i = 0; i < kNumberOfSensors; i++) {
         jsonOut["Temp_" + String(i)] = round2(temperatures[i]);
     }
