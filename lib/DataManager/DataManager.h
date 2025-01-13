@@ -9,6 +9,7 @@ public:
     DataManager(int numberOfSensors);
     void setRSSI(int rssi);
     void setTemperature(int sensorIndex, float temperature);
+    void setBattery(float batteryLevel);
     String getJsonString();
 
 private:

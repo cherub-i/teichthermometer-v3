@@ -12,6 +12,10 @@ void DataManager::setTemperature(int sensorIndex, float temperature) {
     }
 }
 
+void DataManager::setBattery(float batteryLevel) {
+    _jsonDoc["Battery"] = round2(batteryLevel);
+}
+
 String DataManager::getJsonString() {
     String jsonString;
     serializeJson(_jsonDoc, jsonString);

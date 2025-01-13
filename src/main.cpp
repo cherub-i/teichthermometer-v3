@@ -138,6 +138,7 @@ void setup() {
     for (int i = 0; i < kNumberOfSensors; i++) {
         dataManager.setTemperature(i, temperatures[i]);
     }
+    dataManager.setBattery(get_battery_level());
 
     // JSON-String erstellen
     String jsonString = dataManager.getJsonString();
