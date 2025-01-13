@@ -3,11 +3,11 @@
 #include <ArduinoLog.h>
 #include <DallasTemperature.h>
 #include <OneWire.h>
-#include <PubSubClient.h>
 #include <esp_task_wdt.h>
 
 #include "LEDManager.h"
 #include "WifiManager.h"
+#include "MQTTManager.h"
 #include "secrets.h"
 
 // Config
@@ -53,8 +53,7 @@ WifiManager wifiManager(kWifiSsid, kWifiPassword, kHostname);
 OneWire oneWire(ONE_WIRE_BUS);
 DallasTemperature sensors(&oneWire);
 StaticJsonDocument<96> jsonOut;
-WiFiClient espClient;
-PubSubClient mqttClient(espClient);
+MQTTManager mqttManager(kMqttServer, kMqttPort, kMqttClientId, kMqttUser, kMqttPassword);
 
 void log_reset_reason() {
     esp_reset_reason_t reason = esp_reset_reason();
@@ -85,18 +84,7 @@ void setup_serial_and_log() {
 }
 
 boolean setup_mqtt() {
-    Log.noticeln("MQTT: connecting to %s as user %s with id %s ...",
-                 kMqttServer, kMqttUser, kMqttClientId);
-    mqttClient.setServer(kMqttServer, kMqttPort);
-    mqttClient.connect(kMqttClientId, kMqttUser, kMqttPassword);
-    if (mqttClient.connected()) {
-        Log.noticeln("... SUCCESS");
-        return true;
-    } else {
-        Log.errorln("MQTT client state: %d", mqttClient.state());
-        Log.errorln("MQTT Connection failed");
-        return false;
-    }
+    return mqttManager.connect();
 }
 
 void deep_sleep(int sleepTimeSeconds) {
@@ -159,9 +147,13 @@ void setup() {
     }
 
     size_t n = serializeJson(jsonOut, mqttMessage);
-    mqttClient.publish(kMqttTopic, mqttMessage, n);
-    Log.noticeln("Sent MQTT Message: %s", mqttMessage);
+    if (mqttManager.publish(kMqttTopic, (const uint8_t*)mqttMessage, n)) {
+        Log.noticeln("Sent MQTT Message: %s", mqttMessage);
+    } else {
+        Log.errorln("Failed to send MQTT message");
+    }
 
+    mqttManager.disconnect();
     wifiManager.disconnect();
 
     ledManager.blinkGreen(4);
