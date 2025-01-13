@@ -3,6 +3,7 @@
 #include <ArduinoLog.h>
 #include <esp_task_wdt.h>
 
+#include "BatteryManager.h"
 #include "DataManager.h"
 #include "LEDManager.h"
 #include "MQTTManager.h"
@@ -55,6 +56,7 @@ SensorManager sensorManager(ONE_WIRE_BUS, kSensorAdresses, kNumberOfSensors);
 DataManager dataManager(kNumberOfSensors);
 MQTTManager mqttManager(kMqttServer, kMqttPort, kMqttClientId, kMqttUser,
                         kMqttPassword);
+BatteryManager batteryManager(BATTERY_VOLTAGE_ADC);
 
 void log_reset_reason() {
     esp_reset_reason_t reason = esp_reset_reason();
@@ -74,9 +76,6 @@ void setup_serial_and_log() {
     Log.begin(LOG_LEVEL_VERBOSE, &Serial);
 }
 
-float get_battery_level() {
-    return map(analogRead(BATTERY_VOLTAGE_ADC), 0.0f, 4095.0f, 0, 100);
-}
 
 void deep_sleep(int sleepTimeSeconds) {
     Log.noticeln("Setting timer to %ds", sleepTimeSeconds);
@@ -109,6 +108,7 @@ void setup() {
     esp_task_wdt_add(NULL);   // Aktuellen Task (CPU 0) zum Watchdog hinzufügen
 
     sensorManager.setup();
+    batteryManager.setup();
 
     // Read sensors
     float temperatures[kNumberOfSensors];
@@ -138,7 +138,7 @@ void setup() {
     for (int i = 0; i < kNumberOfSensors; i++) {
         dataManager.setTemperature(i, temperatures[i]);
     }
-    dataManager.setBattery(get_battery_level());
+    dataManager.setBattery(batteryManager.getBatteryLevel());
 
     // JSON-String erstellen
     String jsonString = dataManager.getJsonString();
