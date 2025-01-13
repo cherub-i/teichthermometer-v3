@@ -11,7 +11,6 @@ public:
     SensorManager(uint8_t oneWireBus, const DeviceAddress* sensorAddresses, int numberOfSensors);
     void setup();
     void readTemperatures(float* temperatures);
-    static double round2(double value);
 
 private:
     OneWire _oneWire;

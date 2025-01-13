@@ -3,15 +3,16 @@
 #include <ArduinoLog.h>
 #include <esp_task_wdt.h>
 
+#include "DataManager.h"
 #include "LEDManager.h"
 #include "MQTTManager.h"
-#include "WifiManager.h"
 #include "SensorManager.h"
-#include "DataManager.h"
+#include "WifiManager.h"
 #include "secrets.h"
 
 // Config
 #define ONE_WIRE_BUS 4
+#define BATTERY_VOLTAGE_ADC 13
 #define LED_RED 16
 #define LED_GREEN 17
 #define LED_BLUE 18
@@ -66,12 +67,15 @@ void log_reset_reason() {
     Log.noticeln("Letzter Reset-Grund: %d", lastResetReason);
 }
 
-
 void setup_serial_and_log() {
     Serial.begin(9600);
     while (!Serial && !Serial.available()) {
     }
     Log.begin(LOG_LEVEL_VERBOSE, &Serial);
+}
+
+float get_battery_level() {
+    return map(analogRead(BATTERY_VOLTAGE_ADC), 0.0f, 4095.0f, 0, 100);
 }
 
 void deep_sleep(int sleepTimeSeconds) {
@@ -155,6 +159,5 @@ void setup() {
 
 void loop() {
     // Diese Funktion sollte nie erreicht werden, da wir in den Deep Sleep gehen
-    esp_task_wdt_reset();  // Sicherheitshalber den Watchdog zurücksetzen
-    delay(1000);
+    deep_sleep(kRetrySleepTimeSeconds);
 }
