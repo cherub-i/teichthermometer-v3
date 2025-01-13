@@ -1,13 +1,12 @@
 #include <Arduino.h>
 #include <ArduinoJson.h>
 #include <ArduinoLog.h>
-#include <DallasTemperature.h>
-#include <OneWire.h>
 #include <esp_task_wdt.h>
 
 #include "LEDManager.h"
 #include "MQTTManager.h"
 #include "WifiManager.h"
+#include "SensorManager.h"
 #include "secrets.h"
 
 // Config
@@ -50,8 +49,7 @@ RTC_DATA_ATTR int lastResetReason = 0;
 // globals
 LEDManager ledManager(LED_RED, LED_GREEN, LED_BLUE);
 WifiManager wifiManager(kWifiSsid, kWifiPassword, kHostname);
-OneWire oneWire(ONE_WIRE_BUS);
-DallasTemperature sensors(&oneWire);
+SensorManager sensorManager(ONE_WIRE_BUS, kSensorAdresses, kNumberOfSensors);
 StaticJsonDocument<96> jsonOut;
 MQTTManager mqttManager(kMqttServer, kMqttPort, kMqttClientId, kMqttUser,
                         kMqttPassword);
@@ -67,15 +65,6 @@ void log_reset_reason() {
     Log.noticeln("Letzter Reset-Grund: %d", lastResetReason);
 }
 
-void read_sensor_data(float* temperatures) {
-    sensors.begin();
-    sensors.requestTemperatures();
-    for (int i = 0; i < kNumberOfSensors; i++) {
-        temperatures[i] = sensors.getTempC(kSensorAdresses[i]);
-    }
-}
-
-double round2(double value) { return (int)(value * 100 + 0.5) / 100.0; }
 
 void setup_serial_and_log() {
     Serial.begin(9600);
@@ -114,10 +103,11 @@ void setup() {
                       true);  // true für Panic-Modus (Reset bei Timeout)
     esp_task_wdt_add(NULL);   // Aktuellen Task (CPU 0) zum Watchdog hinzufügen
 
+    sensorManager.setup();
+
     // Read sensors
     float temperatures[kNumberOfSensors];
-    String changeType;
-    read_sensor_data(&temperatures[0]);
+    sensorManager.readTemperatures(temperatures);
 
     esp_task_wdt_reset();  // Watchdog "füttern"
 
@@ -140,7 +130,7 @@ void setup() {
 
     jsonOut["RSSI"] = wifiManager.getRSSI();
     for (int i = 0; i < kNumberOfSensors; i++) {
-        jsonOut["Temp_" + String(i)] = round2(temperatures[i]);
+        jsonOut["Temp_" + String(i)] = SensorManager::round2(temperatures[i]);
     }
 
     size_t n = serializeJson(jsonOut, mqttMessage);
