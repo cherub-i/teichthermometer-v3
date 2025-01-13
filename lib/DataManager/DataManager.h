@@ -14,6 +14,7 @@ public:
 private:
     StaticJsonDocument<256> _jsonDoc;
     int _numberOfSensors;
+    static double round2(double value);
 };
 
 #endif

@@ -16,7 +16,3 @@ void SensorManager::readTemperatures(float* temperatures) {
         }
     }
 }
-
-double SensorManager::round2(double value) {
-    return (int)(value * 100 + 0.5) / 100.0;
-}
