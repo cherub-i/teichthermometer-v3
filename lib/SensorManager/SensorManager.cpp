@@ -7,12 +7,19 @@ void SensorManager::setup() {
     _sensors.begin();
 }
 
-void SensorManager::readTemperatures(float* temperatures) {
+bool SensorManager::readTemperatures(float* temperatures) {
     _sensors.requestTemperatures();
+    bool allSensorsConnected = true;
+
     for (int i = 0; i < _numberOfSensors; i++) {
-        temperatures[i] = _sensors.getTempC(_sensorAddresses[i]);
-        if (temperatures[i] == DEVICE_DISCONNECTED_C) {
+        float temp = _sensors.getTempC(_sensorAddresses[i]);
+        if (temp == DEVICE_DISCONNECTED_C) {
             Log.errorln("Error reading temperature from sensor %d", i);
+            allSensorsConnected = false;
+            break;  // Exit the loop if any sensor is disconnected
         }
+        temperatures[i] = temp;
     }
+
+    return allSensorsConnected;
 }

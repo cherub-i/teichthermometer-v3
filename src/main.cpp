@@ -108,7 +108,7 @@ void setup() {
 
     sensorManager.setup();
     float temperatures[kNumberOfSensors];
-    sensorManager.readTemperatures(temperatures);
+    bool sensorsConnected = sensorManager.readTemperatures(temperatures);
     esp_task_wdt_reset();  // Watchdog "füttern"
 
     batteryManager.setup();
@@ -131,8 +131,14 @@ void setup() {
                            // MQTT-Verbindung
 
     // Daten sammeln
-    for (int i = 0; i < kNumberOfSensors; i++) {
-        dataManager.setTemperature(i, temperatures[i]);
+    if (sensorsConnected) {
+        for (int i = 0; i < kNumberOfSensors; i++) {
+            dataManager.setTemperature(i, temperatures[i]);
+        }
+    } else {
+        Log.errorln("One or more sensors disconnected. Not sending temperature data.");
+        // Optionally, you can set a special value or flag in dataManager to indicate sensor error
+        // dataManager.setTemperatureError();
     }
     dataManager.setBattery(batteryManager.getBatteryLevel());
     dataManager.setRSSI(wifiManager.getRSSI());
