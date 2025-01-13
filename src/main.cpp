@@ -13,7 +13,7 @@
 
 // Config
 #define ONE_WIRE_BUS 4
-#define BATTERY_VOLTAGE_ADC 13
+#define BATTERY_VOLTAGE_ADC 35
 #define LED_RED 16
 #define LED_GREEN 17
 #define LED_BLUE 18
@@ -36,7 +36,7 @@ const char* kMqttTopic = "<topic/subtopic>";
 #endif
 
 // Energy saving
-const boolean kDevelopmentMode = false;
+const boolean kDevelopmentMode = true;
 const int kSleepTimeSeconds = (kDevelopmentMode) ? 10 : 10 * 60;
 const int kRetrySleepTimeSeconds = 3;
 
@@ -51,12 +51,12 @@ RTC_DATA_ATTR int lastResetReason = 0;
 
 // globals
 LEDManager ledManager(LED_RED, LED_GREEN, LED_BLUE);
-WifiManager wifiManager(kWifiSsid, kWifiPassword, kHostname);
+BatteryManager batteryManager(BATTERY_VOLTAGE_ADC);
 SensorManager sensorManager(ONE_WIRE_BUS, kSensorAdresses, kNumberOfSensors);
 DataManager dataManager(kNumberOfSensors);
+WifiManager wifiManager(kWifiSsid, kWifiPassword, kHostname);
 MQTTManager mqttManager(kMqttServer, kMqttPort, kMqttClientId, kMqttUser,
                         kMqttPassword);
-BatteryManager batteryManager(BATTERY_VOLTAGE_ADC);
 
 void log_reset_reason() {
     esp_reset_reason_t reason = esp_reset_reason();
@@ -75,7 +75,6 @@ void setup_serial_and_log() {
     }
     Log.begin(LOG_LEVEL_VERBOSE, &Serial);
 }
-
 
 void deep_sleep(int sleepTimeSeconds) {
     Log.noticeln("Setting timer to %ds", sleepTimeSeconds);
@@ -108,20 +107,18 @@ void setup() {
     esp_task_wdt_add(NULL);   // Aktuellen Task (CPU 0) zum Watchdog hinzufügen
 
     sensorManager.setup();
-    batteryManager.setup();
-
-    // Read sensors
     float temperatures[kNumberOfSensors];
     sensorManager.readTemperatures(temperatures);
-
     esp_task_wdt_reset();  // Watchdog "füttern"
+
+    batteryManager.setup();
 
     if (!wifiManager.connect()) {
         ledManager.blinkRed(2);
         deep_sleep(kRetrySleepTimeSeconds);
     }
     ledManager.blinkGreen(2);
-    delay(1000);
+    delay(200);
     esp_task_wdt_reset();  // Watchdog "füttern" nach erfolgreicher
                            // WiFi-Verbindung
 
@@ -134,11 +131,11 @@ void setup() {
                            // MQTT-Verbindung
 
     // Daten sammeln
-    dataManager.setRSSI(wifiManager.getRSSI());
     for (int i = 0; i < kNumberOfSensors; i++) {
         dataManager.setTemperature(i, temperatures[i]);
     }
     dataManager.setBattery(batteryManager.getBatteryLevel());
+    dataManager.setRSSI(wifiManager.getRSSI());
 
     // JSON-String erstellen
     String jsonString = dataManager.getJsonString();
