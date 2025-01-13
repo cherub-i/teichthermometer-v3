@@ -84,10 +84,6 @@ void setup_serial_and_log() {
     Log.begin(LOG_LEVEL_VERBOSE, &Serial);
 }
 
-boolean setup_wifi() {
-    return wifiManager.connect();
-}
-
 boolean setup_mqtt() {
     Log.noticeln("MQTT: connecting to %s as user %s with id %s ...",
                  kMqttServer, kMqttUser, kMqttClientId);
@@ -140,7 +136,7 @@ void setup() {
 
     esp_task_wdt_reset();  // Watchdog "füttern"
 
-    if (!setup_wifi()) {
+    if (!wifiManager.connect()) {
         ledManager.blinkRed(2);
         deep_sleep(kRetrySleepTimeSeconds);
     }
@@ -165,6 +161,8 @@ void setup() {
     size_t n = serializeJson(jsonOut, mqttMessage);
     mqttClient.publish(kMqttTopic, mqttMessage, n);
     Log.noticeln("Sent MQTT Message: %s", mqttMessage);
+
+    wifiManager.disconnect();
 
     ledManager.blinkGreen(4);
 
