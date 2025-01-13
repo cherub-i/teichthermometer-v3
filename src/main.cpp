@@ -6,8 +6,8 @@
 #include <esp_task_wdt.h>
 
 #include "LEDManager.h"
-#include "WifiManager.h"
 #include "MQTTManager.h"
+#include "WifiManager.h"
 #include "secrets.h"
 
 // Config
@@ -53,7 +53,8 @@ WifiManager wifiManager(kWifiSsid, kWifiPassword, kHostname);
 OneWire oneWire(ONE_WIRE_BUS);
 DallasTemperature sensors(&oneWire);
 StaticJsonDocument<96> jsonOut;
-MQTTManager mqttManager(kMqttServer, kMqttPort, kMqttClientId, kMqttUser, kMqttPassword);
+MQTTManager mqttManager(kMqttServer, kMqttPort, kMqttClientId, kMqttUser,
+                        kMqttPassword);
 
 void log_reset_reason() {
     esp_reset_reason_t reason = esp_reset_reason();
@@ -81,10 +82,6 @@ void setup_serial_and_log() {
     while (!Serial && !Serial.available()) {
     }
     Log.begin(LOG_LEVEL_VERBOSE, &Serial);
-}
-
-boolean setup_mqtt() {
-    return mqttManager.connect();
 }
 
 void deep_sleep(int sleepTimeSeconds) {
@@ -133,7 +130,7 @@ void setup() {
     esp_task_wdt_reset();  // Watchdog "füttern" nach erfolgreicher
                            // WiFi-Verbindung
 
-    if (!setup_mqtt()) {
+    if (!mqttManager.connect()) {
         ledManager.blinkRed(3);
         deep_sleep(kRetrySleepTimeSeconds);
     }
