@@ -10,7 +10,7 @@ class SensorManager {
 public:
     SensorManager(uint8_t oneWireBus, const DeviceAddress* sensorAddresses, int numberOfSensors);
     void setup();
-    void readTemperatures(float* temperatures);
+    bool readTemperatures(float* temperatures);
 
 private:
     OneWire _oneWire;

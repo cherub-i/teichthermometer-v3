@@ -10,6 +10,7 @@ public:
     void setRSSI(int rssi);
     void setTemperature(int sensorIndex, float temperature);
     void setBattery(float batteryLevel);
+    void setBootcount(int bootcount);
     String getJsonString();
 
 private:

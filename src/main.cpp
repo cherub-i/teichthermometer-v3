@@ -36,7 +36,7 @@ const char* kMqttTopic = "<topic/subtopic>";
 #endif
 
 // Energy saving
-const boolean kDevelopmentMode = true;
+const boolean kDevelopmentMode = false;
 const int kSleepTimeSeconds = (kDevelopmentMode) ? 10 : 10 * 60;
 const int kRetrySleepTimeSeconds = 3;
 
@@ -46,7 +46,7 @@ const DeviceAddress kSensorAdresses[] = {
     {0x28, 0x36, 0x56, 0xC4, 0x17, 0x20, 0x6, 0x53},
     {0x28, 0xBF, 0xE0, 0xCD, 0x17, 0x20, 0x6, 0x6F}};
 
-RTC_DATA_ATTR int bootCount = 0;
+RTC_DATA_ATTR int bootcount = 0;
 RTC_DATA_ATTR int lastResetReason = 0;
 
 // globals
@@ -92,13 +92,13 @@ void setup() {
     ledManager.setup();
     ledManager.blinkGreen(1);
 
-    ++bootCount;
+    ++bootcount;
     char mqttMessage[256];
 
     setup_serial_and_log();
 
     Log.noticeln("### Starting");
-    Log.noticeln("Boot count: %d", bootCount);
+    Log.noticeln("Boot count: %d", bootcount);
     log_reset_reason();
 
     // Watchdog-Timer initialisieren
@@ -108,7 +108,7 @@ void setup() {
 
     sensorManager.setup();
     float temperatures[kNumberOfSensors];
-    bool sensorsConnected = sensorManager.readTemperatures(temperatures);
+    bool temperaturesAvailable = sensorManager.readTemperatures(temperatures);
     esp_task_wdt_reset();  // Watchdog "füttern"
 
     batteryManager.setup();
@@ -131,14 +131,14 @@ void setup() {
                            // MQTT-Verbindung
 
     // Daten sammeln
-    if (sensorsConnected) {
+    dataManager.setBootcount(bootcount);
+    if (temperaturesAvailable) {
         for (int i = 0; i < kNumberOfSensors; i++) {
             dataManager.setTemperature(i, temperatures[i]);
         }
     } else {
-        Log.errorln("One or more sensors disconnected. Not sending temperature data.");
-        // Optionally, you can set a special value or flag in dataManager to indicate sensor error
-        // dataManager.setTemperatureError();
+        Log.errorln(
+            "One or more sensors disconnected. Not sending temperature data.");
     }
     dataManager.setBattery(batteryManager.getBatteryLevel());
     dataManager.setRSSI(wifiManager.getRSSI());
