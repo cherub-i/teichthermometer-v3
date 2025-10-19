@@ -1,7 +1,8 @@
 #include "LEDManager.h"
 
-LEDManager::LEDManager(uint8_t redPin, uint8_t greenPin, uint8_t bluePin)
-    : _redPin(redPin), _greenPin(greenPin), _bluePin(bluePin) {}
+LEDManager::LEDManager(uint8_t redPin, uint8_t greenPin, uint8_t bluePin,
+                       LEDMode mode)
+    : _redPin(redPin), _greenPin(greenPin), _bluePin(bluePin), _mode(mode) {}
 
 void LEDManager::setup() {
     ledcAttachPin(_redPin, _redChannel);
@@ -14,26 +15,62 @@ void LEDManager::setup() {
 }
 
 void LEDManager::off() {
-    ledcWrite(_redChannel, 255);
-    ledcWrite(_greenChannel, 255);
-    ledcWrite(_blueChannel, 255);
-}
-
-void LEDManager::on(uint32_t red, uint32_t green, uint32_t blue) {
-    ledcWrite(_redChannel, 255 - red);
-    ledcWrite(_greenChannel, 255 - green);
-    ledcWrite(_blueChannel, 255 - blue);
-}
-
-void LEDManager::blink(int times, uint32_t red, uint32_t green, uint32_t blue) {
-    for (int i = 0; i < times; i++) {
-        on(red, green, blue);
-        delay(150);
-        off();
-        delay(100);
+    if (_shouldExecute()) {
+        ledcWrite(_redChannel, 255);
+        ledcWrite(_greenChannel, 255);
+        ledcWrite(_blueChannel, 255);
     }
 }
 
-void LEDManager::blinkGreen(int times) { blink(times, 0, 255, 0); }
+void LEDManager::on(uint32_t red, uint32_t green, uint32_t blue) {
+    if (_shouldExecute()) {
+        ledcWrite(_redChannel, 255 - red);
+        ledcWrite(_greenChannel, 255 - green);
+        ledcWrite(_blueChannel, 255 - blue);
+    }
+}
 
-void LEDManager::blinkRed(int times) { blink(times, 255, 0, 0); }
+void LEDManager::blink(int times, uint32_t red, uint32_t green, uint32_t blue) {
+    if (_shouldExecute()) {
+        for (int i = 0; i < times; i++) {
+            ledcWrite(_redChannel, 255 - red);
+            ledcWrite(_greenChannel, 255 - green);
+            ledcWrite(_blueChannel, 255 - blue);
+            delay(150);
+            ledcWrite(_redChannel, 255);
+            ledcWrite(_greenChannel, 255);
+            ledcWrite(_blueChannel, 255);
+            delay(100);
+        }
+    }
+}
+
+// Neue semantische Methoden
+void LEDManager::blinkInfo(int times) {
+    if (_shouldExecute(false)) {
+        blink(times, 0, 255, 0);
+    }
+}
+
+void LEDManager::blinkError(int times) {
+    if (_shouldExecute(true)) {
+        blink(times, 255, 0, 0);
+    }
+}
+
+void LEDManager::setMode(LEDMode mode) { _mode = mode; }
+
+LEDMode LEDManager::getMode() const { return _mode; }
+
+bool LEDManager::_shouldExecute(bool isError) const {
+    switch (_mode) {
+        case LEDMode::NONE:
+            return false;
+        case LEDMode::ERROR:
+            return isError;
+        case LEDMode::ALL:
+            return true;
+        default:
+            return false;
+    }
+}

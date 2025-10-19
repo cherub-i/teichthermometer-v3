@@ -40,6 +40,9 @@ const boolean kDevelopmentMode = false;
 const int kSleepTimeSeconds = (kDevelopmentMode) ? 10 : 10 * 60;
 const int kRetrySleepTimeSeconds = 3;
 
+// LED Signaling
+const LEDMode kLedMode = (kDevelopmentMode) ? LEDMode::ALL : LEDMode::ERROR;
+
 // Sensor Byte-Adresses
 const int kNumberOfSensors = 2;
 const DeviceAddress kSensorAdresses[] = {
@@ -50,7 +53,7 @@ RTC_DATA_ATTR int bootcount = 0;
 RTC_DATA_ATTR int lastResetReason = 0;
 
 // globals
-LEDManager ledManager(LED_RED, LED_GREEN, LED_BLUE);
+LEDManager ledManager(LED_RED, LED_GREEN, LED_BLUE, kLedMode);
 BatteryManager batteryManager(BATTERY_VOLTAGE_ADC);
 SensorManager sensorManager(ONE_WIRE_BUS, kSensorAdresses, kNumberOfSensors);
 DataManager dataManager(kNumberOfSensors);
@@ -90,7 +93,7 @@ void deep_sleep(int sleepTimeSeconds) {
 
 void setup() {
     ledManager.setup();
-    ledManager.blinkGreen(1);
+    ledManager.blinkInfo(1);
 
     ++bootcount;
     char mqttMessage[256];
@@ -114,29 +117,31 @@ void setup() {
     batteryManager.setup();
 
     if (!wifiManager.connect()) {
-        ledManager.blinkRed(2);
+        ledManager.blinkError(2);
         deep_sleep(kRetrySleepTimeSeconds);
     }
-    ledManager.blinkGreen(2);
+    ledManager.blinkInfo(2);
     delay(200);
     esp_task_wdt_reset();  // Watchdog "füttern" nach erfolgreicher
                            // WiFi-Verbindung
 
     if (!mqttManager.connect()) {
-        ledManager.blinkRed(3);
+        ledManager.blinkError(3);
         deep_sleep(kRetrySleepTimeSeconds);
     }
-    ledManager.blinkGreen(3);
+    ledManager.blinkInfo(3);
     esp_task_wdt_reset();  // Watchdog "füttern" nach erfolgreicher
                            // MQTT-Verbindung
 
     // Daten sammeln
     dataManager.setBootcount(bootcount);
     if (temperaturesAvailable) {
+        ledManager.blinkInfo(4);
         for (int i = 0; i < kNumberOfSensors; i++) {
             dataManager.setTemperature(i, temperatures[i]);
         }
     } else {
+        ledManager.blinkError(4);
         Log.errorln(
             "One or more sensors disconnected. Not sending temperature data.");
     }
@@ -148,15 +153,17 @@ void setup() {
 
     // MQTT-Nachricht senden
     if (mqttManager.publish(kMqttTopic, jsonString.c_str())) {
+        ledManager.blinkInfo(5);
         Log.noticeln("Sent MQTT Message: %s", jsonString.c_str());
     } else {
+        ledManager.blinkError(5);
         Log.errorln("Failed to send MQTT message");
     }
 
     mqttManager.disconnect();
     wifiManager.disconnect();
 
-    ledManager.blinkGreen(4);
+    ledManager.blinkInfo(6);
 
     deep_sleep(kSleepTimeSeconds);
 }
